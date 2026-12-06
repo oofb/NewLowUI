@@ -90,7 +90,7 @@ public class LowTitleScreen extends Screen implements LowScreen {
         float elapsed = (System.nanoTime() - openedAt) / 1_000_000_000f * speed;
         boolean center = c.align.equals("center");
 
-        // logo
+        // logo: tinted with the background colour and a big halo in the same colour
         float logoIn = Ui.easeOut((elapsed - 0.05f) / 0.6f);
         g.pose().pushMatrix();
         float scale = 2.5f;
@@ -99,7 +99,9 @@ public class LowTitleScreen extends Screen implements LowScreen {
         float lx = center ? logoX - lw / 2f : logoX;
         g.pose().translate(lx, logoY + (1f - logoIn) * -8f);
         g.pose().scale(scale, scale);
-        Ui.glowText(g, this.font, logo, 0, 0, 0xFFFFFF, accent, Math.min(1f, glow * 1.15f), logoIn);
+        int logoRgb = Ui.lerpRgb(0xFFFFFF, accent, 0.30f);
+        Ui.glowText(g, this.font, logo, 0, 0, logoRgb, accent, Math.min(1f, glow * 1.3f), logoIn);
+        Ui.glowText(g, this.font, logo, 0, 0, logoRgb, accent, Math.min(1f, glow * 1.3f), logoIn * 0.6f);
         g.pose().popMatrix();
 
         // buttons
@@ -113,12 +115,14 @@ public class LowTitleScreen extends Screen implements LowScreen {
         settingsButton.update(dt, mx, my, speed);
         settingsButton.render(g, this.font, c, accent, st, 0f);
 
+        int tint = Ui.lerpRgb(0xE0E0E0, accent, 0.45f);
+
         // bottom-left version
         if (c.showVersion) {
             String mc = FabricLoader.getInstance().getModContainer("minecraft")
                     .map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("");
             String v = "Minecraft " + mc + "  |  LowUI";
-            Ui.glowText(g, this.font, v, 8, this.height - 14, 0xC8C8C8, accent, glow * 0.4f, 0.8f);
+            Ui.glowText(g, this.font, v, 8, this.height - 14, tint, accent, glow * 0.5f, 0.85f);
         }
 
         // messages: status / last import / hint
@@ -126,13 +130,13 @@ public class LowTitleScreen extends Screen implements LowScreen {
         long since = System.currentTimeMillis() - Importer.lastMessageAt;
         if (since < 5000 && !Importer.lastMessage.isEmpty()) {
             float a = since > 4000 ? 1f - (since - 4000) / 1000f : 1f;
-            Ui.glowTextCentered(g, this.font, Importer.lastMessage, this.width / 2, this.height - 28, 0xFFFFFF, accent, glow, a);
+            Ui.glowTextCentered(g, this.font, Importer.lastMessage, this.width / 2, this.height - 28, tint, accent, glow, a);
         } else if (!msg.isEmpty()) {
-            Ui.glowTextCentered(g, this.font, msg, this.width / 2, this.height - 28, 0xFFFFFF, accent, glow, 0.9f);
+            Ui.glowTextCentered(g, this.font, msg, this.width / 2, this.height - 28, tint, accent, glow, 0.9f);
         } else if (elapsed < 7f) {
             float a = Math.min(1f, (elapsed - 1.5f)) * Math.min(1f, (7f - elapsed));
             Ui.glowTextCentered(g, this.font, "Drop a GIF, MP4 or PNG here to change your background  -  add audio files for music",
-                    this.width / 2, this.height - 28, 0xE0E0E0, accent, glow * 0.6f, Math.max(0f, a) * 0.8f);
+                    this.width / 2, this.height - 28, tint, accent, glow * 0.6f, Math.max(0f, a) * 0.85f);
         }
     }
 
