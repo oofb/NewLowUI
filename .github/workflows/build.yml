@@ -23,12 +23,23 @@ jobs:
           gradle-version: "9.6.0"
 
       - name: Build jar
-        run: gradle build --no-daemon
+        run: |
+          F=$(find . -name build.gradle -not -path './.git/*' | head -n 1)
+          if [ -z "$F" ]; then
+            echo "build.gradle was not found. Files in the repo:"
+            find . -not -path './.git/*' -type f | head -n 80
+            exit 1
+          fi
+          DIR=$(dirname "$F")
+          echo "Building in $DIR"
+          cd "$DIR"
+          gradle build --no-daemon
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp build/libs/*.jar "$GITHUB_WORKSPACE/out/"
+          rm -f "$GITHUB_WORKSPACE"/out/*-sources.jar
 
       - name: Upload jar
         uses: actions/upload-artifact@v4
         with:
           name: LowUI-jar
-          path: |
-            build/libs/*.jar
-            !build/libs/*-sources.jar
+          path: out/*.jar
