@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "lowui",
+  "version": "${version}",
+  "name": "LowUI",
+  "description": "A clean, minimal, animated title screen with GIF / MP4 / PNG backgrounds, high quality audio, glowing text that matches your background, and hover animations. Powered by FFmpeg.",
+  "authors": ["You"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.lowui.LowUIClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "modmenu": "*"
+  }
+}
