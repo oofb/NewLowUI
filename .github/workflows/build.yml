@@ -22,6 +22,26 @@ jobs:
         with:
           gradle-version: "9.6.0"
 
+      - name: Fix settings screen code
+        run: |
+          python3 - <<'PY'
+          import glob
+          files = glob.glob("**/LowSettingsScreen.java", recursive=True)
+          for f in files:
+              s = open(f, encoding="utf-8").read()
+              s = s.replace("import net.minecraft.Util;\n", "")
+              new = (
+                  'String os = System.getProperty("os.name", "").toLowerCase();\n'
+                  '                String path = LowConfig.dir().toAbsolutePath().toString();\n'
+                  '                if (os.contains("win")) new ProcessBuilder("explorer", path).start();\n'
+                  '                else if (os.contains("mac")) new ProcessBuilder("open", path).start();\n'
+                  '                else new ProcessBuilder("xdg-open", path).start();'
+              )
+              s = s.replace("Util.getPlatform().openPath(LowConfig.dir());", new)
+              open(f, "w", encoding="utf-8").write(s)
+              print("patched", f)
+          PY
+
       - name: Build jar
         run: |
           F=$(find . -name build.gradle -not -path './.git/*' | head -n 1)
