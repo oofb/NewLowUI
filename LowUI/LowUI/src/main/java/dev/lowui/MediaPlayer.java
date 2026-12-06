@@ -141,12 +141,16 @@ public final class MediaPlayer {
 
     private void videoLoop(int myGen, String ff, Path bg, int W, int H, boolean still, int fps,
                            String smoothing, ByteBuffer out) {
-        List<String> cmd = new ArrayList<>(List.of(ff, "-hide_banner", "-loglevel", "error", "-nostdin"));
-        if (!still) cmd.addAll(List.of("-stream_loop", "-1"));
+        List<String> cmd = new ArrayList<>(List.of(ff, "-hide_banner", "-loglevel", "error", "-nostdin",
+                "-threads", "0"));
+        if (!still) {
+            cmd.addAll(List.of("-hwaccel", "auto"));
+            cmd.addAll(List.of("-stream_loop", "-1"));
+        }
         cmd.addAll(List.of("-i", bg.toString(), "-an", "-sn"));
         String rate = smoothing.equals("off") ? "fps=" + fps : "minterpolate=fps=" + fps + ":mi_mode=" + smoothing;
         String vf = (still ? "" : rate + ",")
-                + "scale=" + W + ":" + H + ":force_original_aspect_ratio=increase:flags=lanczos,"
+                + "scale=" + W + ":" + H + ":force_original_aspect_ratio=increase:flags=bilinear,"
                 + "crop=" + W + ":" + H + ",format=rgba";
         if (still) cmd.addAll(List.of("-frames:v", "1"));
         cmd.addAll(List.of("-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgba", "-"));
@@ -167,6 +171,8 @@ public final class MediaPlayer {
             long frameNanos = 1_000_000_000L / Math.max(1, fps);
             long next = System.nanoTime();
             int n = 0;
+            long winStart = System.nanoTime();
+            int winFrames = 0;
             try (InputStream in = p.getInputStream()) {
                 while (gen == myGen) {
                     int got = in.readNBytes(frame, 0, len);
@@ -179,13 +185,31 @@ public final class MediaPlayer {
                         out.put(0, frame, 0, len);
                         dirty = true;
                     }
-                    if (n % 8 == 0) sampleAccent(frame, W, H);
+                    if (n % 3 == 0) sampleAccent(frame, W, H);
                     n++;
                     if (still) break;
+
+                    // measure how fast ffmpeg really delivers frames
+                    winFrames++;
+                    long now = System.nanoTime();
+                    if (now - winStart >= 2_000_000_000L) {
+                        float real = winFrames * 1_000_000_000f / (now - winStart);
+                        if (real < fps * 0.88f) {
+                            status = "Video decoding at " + Math.round(real) + " fps (target " + fps
+                                    + "). Lower Quality or Frame rate in Settings.";
+                        } else if (status.startsWith("Video decoding")) {
+                            status = "";
+                        }
+                        winStart = now;
+                        winFrames = 0;
+                    }
+
+                    // pace: sleep most of the wait, spin for the last bit (Windows sleeps are coarse)
                     next += frameNanos;
                     long wait = next - System.nanoTime();
-                    if (wait > 0) LockSupport.parkNanos(wait);
-                    else if (wait < -frameNanos * 4) next = System.nanoTime();
+                    if (wait > 2_000_000L) LockSupport.parkNanos(wait - 1_500_000L);
+                    while (next - System.nanoTime() > 0) Thread.onSpinWait();
+                    if (next - System.nanoTime() < -frameNanos * 4) next = System.nanoTime();
                 }
             }
         } catch (Throwable t) {
@@ -277,7 +301,7 @@ public final class MediaPlayer {
         else h = (r - g) / d + 4f;
         if (h < 0) h += 6f;
         float s = mx == 0 ? 0 : d / mx;
-        s = Ui.clamp(Math.max(s * 1.25f, 0.38f), 0f, 1f);
+        s = Ui.clamp(Math.max(s * 1.3f, 0.45f), 0f, 1f);
         float v = Math.max(mx, 0.92f);
         float c = v * s, x = c * (1 - Math.abs(h % 2f - 1)), m = v - c;
         float rr, gg, bb;
@@ -297,7 +321,7 @@ public final class MediaPlayer {
     public int accent(float dt) {
         int over = LowConfig.accentOverride();
         int t = targetAccent;
-        float k = 1f - (float) Math.exp(-dt * 3f);
+        float k = 1f - (float) Math.exp(-dt * 6f);
         cr += (((t >> 16) & 255) - cr) * k;
         cg += (((t >> 8) & 255) - cg) * k;
         cb += ((t & 255) - cb) * k;
